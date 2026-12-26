@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Neon Reflex — Arcade Game</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: #09090b;
+      color: #f4f4f5;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+    #game-wrap {
+      position: relative;
+      width: 100vw;
+      max-width: 440px;
+      height: 100vh;
+      max-height: 820px;
+      background: radial-gradient(circle at top, #18181b 0%, #09090b 100%);
+      border: 1px solid #27272a;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+    #hud {
+      position: absolute;
+      top: 16px;
+      left: 18px;
+      right: 18px;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .pill {
+      background: rgba(24, 24, 27, 0.8);
+      border: 1px solid #3f3f46;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 14px;
+      backdrop-filter: blur(6px);
+    }
+    #coins-pill { color: #facc15; }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(9, 9, 11, 0.88);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 28px;
+      backdrop-filter: blur(6px);
+      z-index: 10;
+    }
+    .hidden { display: none !important; }
+    h1 {
+      font-size: 38px;
+      font-weight: 900;
+      letter-spacing: -1px;
+      background: linear-gradient(90deg, #22d3ee, #a855f7, #f43f5e);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 10px;
+    }
+    p.sub { color: #a1a1aa; font-size: 15px; margin-bottom: 24px; max-width: 300px; line-height: 1.5; }
+    .btn {
+      width: 100%;
+      max-width: 260px;
+      padding: 14px 20px;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      margin: 6px 0;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn-primary {
+      background: linear-gradient(90deg, #06b6d4, #8b5cf6);
+      color: #fff;
+      box-shadow: 0 0 20px rgba(139, 92, 246, 0.4);
+    }
+    .btn-ad {
+      background: linear-gradient(90deg, #f59e0b, #ef4444);
+      color: #fff;
+      box-shadow: 0 0 18px rgba(245, 158, 11, 0.35);
+    }
+    .btn-ghost {
+      background: #27272a;
+      color: #e4e4e7;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      width: 100%;
+      max-width: 260px;
+      margin-bottom: 18px;
+    }
+    .stat-box {
+      background: #18181b;
+      border: 1px solid #27272a;
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .stat-label { font-size: 11px; color: #71717a; text-transform: uppercase; letter-spacing: 0.8px; }
+    .stat-val { font-size: 24px; font-weight: 800; color: #f4f4f5; margin-top: 2px; }
+    #ad-slot {
+      width: 100%;
+      height: 54px;
+      background: #111114;
+      border-top: 1px solid #27272a;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 11px;
+      color: #71717a;
+      letter-spacing: 0.5px;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrap">
+    <div id="hud">
+      <div class="pill">Score: <span id="score-ui">0</span></div>
+      <div class="pill" id="coins-pill">Coins: <span id="coins-ui">0</span></div>
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+    <!-- Start Overlay -->
+    <div id="start-screen" class="overlay">
+      <h1>NEON REFLEX</h1>
+      <p class="sub">Tap/Click to switch lanes. Collect glowing orbs, dodge red spikes, and rack up high scores.</p>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Best</div>
+          <div class="stat-val" id="start-best">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Coins</div>
+          <div class="stat-val" id="start-coins" style="color:#facc15;">0</div>
+        </div>
+      </div>
+      <button class="btn btn-primary" id="play-btn">PLAY NOW</button>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameover-screen" class="overlay hidden">
+      <h1>GAME OVER</h1>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Score</div>
+          <div class="stat-val" id="go-score">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Best</div>
+          <div class="stat-val" id="go-best">0</div>
+        </div>
+      </div>
+      <button class="btn btn-ad" id="revive-btn">▶ WATCH AD TO REVIVE</button>
+      <button class="btn btn-primary" id="retry-btn">PLAY AGAIN</button>
+      <button class="btn btn-ghost" id="share-btn">SHARE SCORE</button>
+    </div>
+
+    <!-- Simulated Ad Banner Slot -->
+    <div id="ad-slot">AD BANNER SLOT (Connect Google AdSense / AdMob Here)</div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    // UI elements
+    const startScreen = document.getElementById('start-screen');
+    const goScreen = document.getElementById('gameover-screen');
+    const scoreUI = document.getElementById('score-ui');
+    const coinsUI = document.getElementById('coins-ui');
+    const startBest = document.getElementById('start-best');
+    const startCoins = document.getElementById('start-coins');
+    const goScore = document.getElementById('go-score');
+    const goBest = document.getElementById('go-best');
+    const reviveBtn = document.getElementById('revive-btn');
+
+    // Resize canvas cleanly
+    let W, H, laneW;
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * devicePixelRatio;
+      canvas.height = rect.height * devicePixelRatio;
+      ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+      W = rect.width;
+      H = rect.height;
+      laneW = W / 3;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Persistent data
+    let best = Number(localStorage.getItem('nr_best') || 0);
+    let coins = Number(localStorage.getItem('nr_coins') || 0);
+    function syncHUD() {
+      scoreUI.textContent = score;
+      coinsUI.textContent = coins;
+      startBest.textContent = best;
+      startCoins.textContent = coins;
+    }
+
+    // Game State
+    let running = false;
+    let score = 0;
+    let speed = 5.2;
+    let playerLane = 1; // 0, 1, 2
+    let playerX = 0;
+    let items = [];
+    let spawnTimer = 0;
+    let usedRevive = false;
+    let animId = null;
+
+    syncHUD();
+
+    function laneCenter(lane) {
+      return lane * laneW + laneW / 2;
+    }
+
+    function resetGame() {
+      score = 0;
+      speed = 5.2;
+      playerLane = 1;
+      playerX = laneCenter(1);
+      items = [];
+      spawnTimer = 0;
+      usedRevive = false;
+      running = true;
+      startScreen.classList.add('hidden');
+      goScreen.classList.add('hidden');
+      syncHUD();
+      loop();
+    }
+
+    function triggerGameOver() {
+      running = false;
+      cancelAnimationFrame(animId);
+      if (score > best) {
+        best = score;
+        localStorage.setItem('nr_best', best);
+      }
+      localStorage.setItem('nr_coins', coins);
+      goScore.textContent = score;
+      goBest.textContent = best;
+      reviveBtn.classList.toggle('hidden', usedRevive);
+      goScreen.classList.remove('hidden');
+      syncHUD();
+    }
+
+    // Input: Tap left/right or press arrow keys
+    function moveLane(dir) {
+      if (!running) return;
+      playerLane = Math.max(0, Math.min(2, playerLane + dir));
+    }
+    canvas.addEventListener('pointerdown', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      if (x < W / 2) moveLane(-1);
+      else moveLane(1);
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') moveLane(-1);
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') moveLane(1);
+    });
+
+    // Spawn obstacles and coins
+    function spawnRow() {
+      const spikeLane = Math.floor(Math.random() * 3);
+      items.push({ type: 'spike', lane: spikeLane, y: -40, r: 22 });
+
+      if (Math.random() < 0.72) {
+        const coinLanes = [0, 1, 2].filter(l => l !== spikeLane);
+        const coinLane = coinLanes[Math.floor(Math.random() * coinLanes.length)];
+        items.push({ type: 'coin', lane: coinLane, y: -40, r: 13 });
+      }
+    }
+
+    function drawBackground() {
+      ctx.clearRect(0, 0, W, H);
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      ctx.lineWidth = 2;
+      for (let i = 1; i <= 2; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * laneW, 0);
+        ctx.lineTo(i * laneW, H);
+        ctx.stroke();
+      }
+    }
+
+    function loop() {
+      if (!running) return;
+      drawBackground();
+
+      // Smooth player slide
+      const targetX = laneCenter(playerLane);
+      playerX += (targetX - playerX) * 0.25;
+      const py = H - 105;
+
+      // Spawn logic
+      spawnTimer += speed;
+      if (spawnTimer > 155) {
+        spawnTimer = 0;
+        spawnRow();
+        speed = Math.min(12.5, speed + 0.08);
+      }
+
+      // Draw & update items
+      for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i];
+        it.y += speed;
+        const ix = laneCenter(it.lane);
+
+        if (it.type === 'spike') {
+          ctx.save();
+          ctx.fillStyle = '#f43f5e';
+          ctx.shadowColor = '#f43f5e';
+          ctx.shadowBlur = 14;
+          ctx.beginPath();
+          ctx.moveTo(ix, it.y + 18);
+          ctx.lineTo(ix - 20, it.y - 18);
+          ctx.lineTo(ix + 20, it.y - 18);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+
+          if (Math.hypot(ix - playerX, it.y - py) < 30) {
+            triggerGameOver();
+            return;
+          }
+        } else {
+          ctx.save();
+          ctx.fillStyle = '#facc15';
+          ctx.shadowColor = '#facc15';
+          ctx.shadowBlur = 14;
+          ctx.beginPath();
+          ctx.arc(ix, it.y, it.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          if (Math.hypot(ix - playerX, it.y - py) < 30) {
+            coins += 1;
+            score += 10;
+            items.splice(i, 1);
+            syncHUD();
+            continue;
+          }
+        }
+
+        if (it.y > H + 50) {
+          if (it.type === 'spike') score += 5;
+          items.splice(i, 1);
+          syncHUD();
+        }
+      }
+
+      // Draw Player
+      ctx.save();
+      ctx.fillStyle = '#22d3ee';
+      ctx.shadowColor = '#22d3ee';
+      ctx.shadowBlur = 20;
+      ctx.beginPath();
+      ctx.roundRect(playerX - 20, py - 20, 40, 40, 10);
+      ctx.fill();
+      ctx.restore();
+
+      animId = requestAnimationFrame(loop);
+    }
+
+    // Buttons
+    document.getElementById('play-btn').addEventListener('click', resetGame);
+    document.getElementById('retry-btn').addEventListener('click', resetGame);
+
+    // Rewarded Ad Revive Hook (Replace simulateAd with AdSense/AdMob/CrazyGames SDK)
+    reviveBtn.addEventListener('click', () => {
+      usedRevive = true;
+      reviveBtn.textContent = 'LOADING AD...';
+      setTimeout(() => {
+        reviveBtn.textContent = '▶ WATCH AD TO REVIVE';
+        items = items.filter(it => it.y < H - 240);
+        goScreen.classList.add('hidden');
+        running = true;
+        loop();
+      }, 900);
+    });
+
+    // Viral Share Hook
+    document.getElementById('share-btn').addEventListener('click', () => {
+      const text = `I just scored ${score} in Neon Reflex! Can you beat me?`;
+      if (navigator.share) {
+        navigator.share({ title: 'Neon Reflex', text, url: location.href });
+      } else {
+        navigator.clipboard?.writeText(`${text} ${location.href}`);
+        alert('Score copied! Paste it to challenge friends.');
+      }
+    });
+  </script>
+</body>
+</html>
